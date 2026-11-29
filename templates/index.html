@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <meta name="description" content="Rupee — a thoughtful personal finance and calendar tracker.">
+  <title>Rupee — Personal Finance</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script defer src="{{ url_for('static', filename='app.js') }}"></script>
+</head>
+<body>
+<div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="{{ url_for('home') }}"><span class="brand-mark">₹</span><span class="brand-name">rupee<span>.</span></span></a>
+    <div class="side-caption">YOUR WORKSPACE</div>
+    <nav class="side-nav" aria-label="Main navigation">
+      <button class="nav-link active" data-tab="overview"><span class="nav-icon">◫</span><span>Overview</span></button>
+      <button class="nav-link" data-tab="calendar"><span class="nav-icon">▦</span><span>Calendar</span><span class="nav-badge">{{ year_marks if year_marks else '' }}</span></button>
+      <button class="nav-link" data-tab="dues"><span class="nav-icon">⇄</span><span>My dues</span><span class="nav-count">{{ to_pay|length + to_receive|length }}</span></button>
+      <button class="nav-link" data-tab="insights"><span class="nav-icon">⌁</span><span>Insights</span></button>
+    </nav>
+    <div class="sidebar-spacer"></div>
+    <div class="sidebar-note"><span class="note-star">✦</span><div><strong>Make room for what matters.</strong><p>Little habits add up to big changes.</p></div></div>
+    <button class="profile-button" data-open="settings"><span class="avatar">{{ settings.name[:1]|upper }}</span><span class="profile-copy"><strong>{{ settings.name }}</strong><small>Personal space</small></span><span class="profile-more">⌘</span></button>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="breadcrumb"><span>Workspace</span><i>/</i><strong id="page-label">Overview</strong></div>
+      <div class="top-actions">
+        <span class="today-pill"><span class="live-dot"></span>{{ today.strftime('%A, %d %B') }}</span>
+        <button class="icon-button theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch color theme"><span class="theme-glyph">☼</span></button>
+        <button class="icon-button" data-open="settings" aria-label="Open settings" title="Settings">⚙</button>
+        <button class="primary-button" data-open="entry"><span class="button-plus">＋</span><span>Add transaction</span></button>
+      </div>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}<div class="toast-stack" aria-live="polite">{% for category, message in messages %}<div class="toast toast-{{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+    {% endwith %}
+
+    <section class="page active" id="overview" data-page="overview">
+      <div class="page-heading reveal">
+        <div><div class="eyebrow"><span class="eyebrow-line"></span>YOUR MONEY, IN FOCUS</div><h1>{{ greeting }}, {{ settings.name }}<span class="heading-spark">✦</span></h1><p>A clear view of your money, today and every day.</p></div>
+        <button class="date-select" data-tab="calendar"><span>◷</span>{{ month_name }}<b>↗</b></button>
+      </div>
+
+      <div class="overview-grid">
+        <article class="balance-card reveal">
+          <div class="balance-orbit orbit-one"></div><div class="balance-orbit orbit-two"></div>
+          <div class="balance-top"><span class="card-kicker">TOTAL BALANCE</span><span class="balance-chip"><i></i> LIVE OVERVIEW</span></div>
+          <div class="balance-amount count-up" data-count="{{ '%.2f'|format(balance) }}">{{ balance|rupees }}</div>
+          <div class="balance-foot"><span>Opening balance + money in − money out</span><span class="balance-arrow">↗</span></div>
+          <div class="balance-decoration"><i></i><i></i><i></i><i></i><i></i></div>
+        </article>
+        <article class="stat-card reveal">
+          <div class="stat-top"><span class="stat-icon expense-icon">↗</span><span class="stat-label">SPENT THIS MONTH</span><span class="stat-corner">↘</span></div>
+          <div class="stat-value count-up" data-count="{{ '%.2f'|format(spent_month) }}">{{ spent_month|rupees }}</div>
+          <div class="stat-foot"><span>{{ spent_today|rupees }}</span><small>spent today</small></div>
+          <div class="mini-track"><i class="track-expense" style="width:{{ percent_used }}%"></i></div>
+        </article>
+        <article class="stat-card reveal">
+          <div class="stat-top"><span class="stat-icon income-icon">↙</span><span class="stat-label">MONEY RECEIVED</span><span class="stat-corner positive">＋</span></div>
+          <div class="stat-value count-up" data-count="{{ '%.2f'|format(received) }}">{{ received|rupees }}</div>
+          <div class="stat-foot"><span>All-time</span><small>income recorded</small></div>
+          <div class="mini-track"><i class="track-income" style="width:{{ 100 if received else 0 }}%"></i></div>
+        </article>
+      </div>
+
+      <div class="content-grid">
+        <article class="panel budget-panel reveal">
+          <div class="panel-heading"><div><div class="eyebrow">MONTHLY PLAN</div><h2>Budget overview</h2></div><span class="soft-tag">{{ month_name }}</span></div>
+          <div class="budget-layout"><div class="ring-wrap"><div class="budget-ring" style="--progress:{{ percent_used * 3.6 }}deg"><div><strong>{{ percent_used|round|int }}<small>%</small></strong><span>used</span></div></div></div>
+            <div class="budget-details"><div class="budget-row"><span><i class="legend-dot dot-violet"></i>Monthly budget</span><strong>{{ budget|rupees }}</strong></div><div class="budget-row"><span><i class="legend-dot dot-orange"></i>Spent so far</span><strong>{{ spent_month|rupees }}</strong></div><div class="budget-row"><span><i class="legend-dot dot-mint"></i>Remaining</span><strong class="{{ 'red-text' if room < 0 else 'green-text' }}">{{ [room, 0]|max|rupees }}</strong></div><div class="budget-note">{% if room < 0 %}You’re {{ room|abs|rupees }} over your current limit.{% else %}Your daily safe-to-spend estimate is <b>{{ safe_today|rupees }}</b>.{% endif %}</div></div>
+          </div>
+        </article>
+        <article class="panel weekly-panel reveal"><div class="panel-heading"><div><div class="eyebrow">SPENDING RHYTHM</div><h2>This month</h2></div><span class="soft-tag">Weekly</span></div>
+          <div class="weekly-chart">{% for value in weeks %}<div class="week-column"><div class="bar-area"><div class="week-bar {% if loop.index == 4 %}bar-current{% endif %}" style="--bar-height:{{ (value / tallest * 100)|round|int }}%"><span>{{ value|rupees }}</span></div></div><small>W{{ loop.index }}</small></div>{% endfor %}</div>
+        </article>
+      </div>
+
+      <div class="bottom-grid">
+        <article class="panel recent-panel reveal"><div class="panel-heading"><div><div class="eyebrow">THE LATEST</div><h2>Recent transactions</h2></div><button class="text-button" data-tab="insights">View insights <span>↗</span></button></div>
+          <div class="transaction-list">{% for item in recent %}<div class="transaction-row"><span class="transaction-icon {{ 'income-bg' if item.kind == 'in' else 'expense-bg' }}">{{ '↙' if item.kind == 'in' else '↗' }}</span><span class="transaction-info"><strong>{{ item.what or item.where }}</strong><small>{{ item.where }} <i>·</i> {{ item.date }}</small></span><strong class="transaction-amount {{ 'green-text' if item.kind == 'in' else '' }}">{{ '+' if item.kind == 'in' else '−' }}{{ item.amount|rupees }}</strong><form method="post" action="{{ url_for('delete', index=item.position) }}" onsubmit="return confirm('Delete this transaction?')"><button class="delete-button" aria-label="Delete transaction">×</button></form></div>{% else %}<div class="empty-state"><span>✧</span><strong>Your story starts here</strong><small>Add your first expense or income to begin.</small><button class="text-button" data-open="entry">Add a transaction ↗</button></div>{% endfor %}</div>
+        </article>
+        <article class="panel highlight-panel reveal"><div class="panel-heading"><div><div class="eyebrow">YOUR HABITS</div><h2>Spending highlight</h2></div><span class="highlight-icon">✦</span></div><div class="highlight-label">TOP SPENDING CATEGORY</div><div class="highlight-name">{{ top_place }}</div><div class="highlight-amount">{{ top_amount|rupees }}</div><div class="highlight-divider"></div><div class="highlight-bottom"><span>Saved this month</span><strong>{{ saved|rupees }}</strong></div><button class="highlight-link" data-tab="insights">Explore your insights <span>↗</span></button></article>
+      </div>
+    </section>
+
+    <section class="page" id="calendar" data-page="calendar">
+      <div class="page-heading reveal"><div><div class="eyebrow"><span class="eyebrow-line"></span>YOUR MONEY TIMELINE</div><h1>Calendar</h1><p>Every date, detail and little reminder — all in one place.</p></div><button class="primary-button" data-open="entry"><span class="button-plus">＋</span><span>Add transaction</span></button></div>
+
+      <div class="calendar-toolbar panel reveal">
+        <div class="calendar-modes" role="group" aria-label="Calendar view">
+          <a class="mode-link {{ 'active' if view == 'year' }}" href="{{ url_for('home', view='year', year=calendar_year) }}#calendar">Year</a>
+          <a class="mode-link {{ 'active' if view == 'month' }}" href="{{ url_for('home', view='month', year=calendar_year, month_num=calendar_month) }}#calendar">Month</a>
+          <a class="mode-link {{ 'active' if view == 'day' }}" href="{{ url_for('home', view='day', date=selected_key) }}#calendar">Day</a>
+        </div>
+        <div class="calendar-toolbar-right">
+          <a class="today-button" href="{{ url_for('home', view='day', date=today.isoformat()) }}#calendar">Today</a>
+          <label class="jump-date"><span>↗</span><input type="date" id="calendar-date-jump" value="{{ selected_key }}" aria-label="Jump to date"></label>
+        </div>
+      </div>
+
+      {% if view == 'year' %}
+        <div class="calendar-overview reveal">
+          <div class="calendar-period-heading"><div><span class="period-kicker">YEAR AT A GLANCE</span><h2>{{ calendar_year }}</h2><p>A full picture of your year, one month at a time.</p></div><div class="period-nav"><a href="{{ url_for('home', view='year', year=previous_year) }}#calendar" aria-label="Previous year">‹</a><a href="{{ url_for('home', view='year', year=next_year) }}#calendar" aria-label="Next year">›</a></div></div>
+          <div class="year-stats"><div><span>Spent this year</span><strong>{{ year_spent|rupees }}</strong></div><div><span>Money received</span><strong class="green-text">{{ year_income|rupees }}</strong></div><div><span>Transactions</span><strong>{{ year_transactions }}</strong></div><div><span>Calendar marks</span><strong>{{ year_marks }}</strong></div></div>
+          <div class="year-grid">{% for month in year_months %}<a class="month-card" href="{{ url_for('home', view='month', year=calendar_year, month_num=month.number) }}#calendar">
+            <div class="month-card-head"><div><strong>{{ month.name }}</strong><small>{{ month.transactions }} activities</small></div><span class="month-open">↗</span></div>
+            <div class="mini-weekdays"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+            <div class="mini-month-grid">{% for week in month.weeks %}{% for day_num in week %}{% if day_num == 0 %}<span class="mini-blank"></span>{% else %}{% set date_key = '%04d-%02d-%02d'|format(calendar_year, month.number, day_num) %}<span class="mini-date {{ 'mini-spend' if by_day.get(date_key, 0) > 0 }} {{ 'mini-income' if income_by_day.get(date_key, 0) > 0 }} {{ 'mini-mark' if marks_by_day.get(date_key) }}">{{ day_num }}</span>{% endif %}{% endfor %}{% endfor %}</div>
+            <div class="month-card-foot"><span><i class="legend-dot dot-violet"></i>{{ month.spent|rupees }}</span><span class="month-marks">{% if month.marks %}<i></i>{{ month.marks }} marks{% else %}No marks{% endif %}</span></div>
+          </a>{% endfor %}</div>
+        </div>
+
+      {% elif view == 'month' %}
+        <div class="month-view-layout reveal">
+          <article class="panel month-calendar-panel">
+            <div class="calendar-period-heading month-period"><div><span class="period-kicker">MONTHLY OVERVIEW</span><h2>{{ calendar_month_name }} <span>{{ calendar_year }}</span></h2><p>{{ month_transactions }} transactions · {{ month_marks }} calendar marks</p></div><div class="period-nav"><a href="{{ url_for('home', view='month', year=previous_month.year, month_num=previous_month.month) }}#calendar" aria-label="Previous month">‹</a><a href="{{ url_for('home', view='month', year=next_month.year, month_num=next_month.month) }}#calendar" aria-label="Next month">›</a></div></div>
+            <div class="month-totals"><div><span>Spent</span><strong>{{ month_total|rupees }}</strong></div><div><span>Received</span><strong class="green-text">{{ month_income|rupees }}</strong></div><div><span>Days with activity</span><strong>{{ month_active_days }}</strong></div></div>
+            <div class="full-calendar"><div class="weekday-row">{% for weekday in ['MON','TUE','WED','THU','FRI','SAT','SUN'] %}<span>{{ weekday }}</span>{% endfor %}</div>
+              <div class="month-day-grid">{% for week in month_weeks %}{% for day in week %}{% set key = day.isoformat() %}<a class="month-day {{ 'outside-month' if day.month != calendar_month }} {{ 'is-today' if day == today }} {{ 'is-selected' if key == selected_key }} {{ 'has-marker' if marks_by_day.get(key) }}" href="{{ url_for('home', view='day', date=key) }}#calendar"><span class="day-number">{{ day.day }}</span><span class="day-signals">{% if by_day.get(key, 0) > 0 %}<i class="signal-spend"></i>{% endif %}{% if income_by_day.get(key, 0) > 0 %}<i class="signal-income"></i>{% endif %}{% if marks_by_day.get(key) %}<i class="signal-mark"></i>{% endif %}</span>{% if by_day.get(key, 0) > 0 %}<small>{{ by_day.get(key)|rupees }}</small>{% elif marks_by_day.get(key) %}<small class="mark-hint">{{ marks_by_day.get(key)|length }} mark{% if marks_by_day.get(key)|length != 1 %}s{% endif %}</small>{% endif %}</a>{% endfor %}{% endfor %}</div>
+            </div>
+            <div class="calendar-legend"><span><i class="signal-spend"></i> Expense</span><span><i class="signal-income"></i> Income</span><span><i class="signal-mark"></i> Your mark</span></div>
+          </article>
+          <aside class="panel month-side-panel"><div class="eyebrow">QUICK INSIGHT</div><h3>Your month, in a glance.</h3><p>Choose any day on the calendar to explore its transactions and reminders.</p><div class="side-stat"><span>Total spent</span><strong>{{ month_total|rupees }}</strong></div><div class="side-stat"><span>Money received</span><strong class="green-text">{{ month_income|rupees }}</strong></div><div class="side-stat"><span>Marks saved</span><strong>{{ month_marks }}</strong></div><a class="subtle-link" href="{{ url_for('home', view='year', year=calendar_year) }}#calendar">Back to year view <span>↗</span></a></aside>
+        </div>
+
+      {% else %}
+        <div class="day-view-layout reveal">
+          <article class="panel day-detail-panel">
+            <div class="calendar-period-heading day-period"><div><span class="period-kicker">DAILY JOURNAL</span><h2>{{ selected_day.strftime('%A') }}</h2><p>{{ selected_day.strftime('%d %B %Y') }}</p></div><div class="period-nav"><a href="{{ url_for('home', view='day', date=previous_day.isoformat()) }}#calendar" aria-label="Previous day">‹</a><a href="{{ url_for('home', view='day', date=next_day.isoformat()) }}#calendar" aria-label="Next day">›</a></div></div>
+            <div class="day-metrics"><div><span>Money out</span><strong>{{ selected_out|rupees }}</strong></div><div><span>Money in</span><strong class="green-text">{{ selected_in|rupees }}</strong></div><div><span>Transactions</span><strong>{{ selected_entries|length }}</strong></div></div>
+            <div class="day-section-heading"><div><span class="period-kicker">ACTIVITY</span><h3>Transactions</h3></div><button class="small-action" data-open="entry">＋ Add transaction</button></div>
+            <div class="transaction-list">{% for item in selected_entries %}<div class="transaction-row"><span class="transaction-icon {{ 'income-bg' if item.kind == 'in' else 'expense-bg' }}">{{ '↙' if item.kind == 'in' else '↗' }}</span><span class="transaction-info"><strong>{{ item.what or item.where }}</strong><small>{{ item.where }}</small></span><strong class="transaction-amount {{ 'green-text' if item.kind == 'in' else '' }}">{{ '+' if item.kind == 'in' else '−' }}{{ item.amount|rupees }}</strong><form method="post" action="{{ url_for('delete', index=item.position) }}" onsubmit="return confirm('Delete this transaction?')"><input type="hidden" name="return_view" value="day"><input type="hidden" name="date" value="{{ selected_key }}"><button class="delete-button" aria-label="Delete transaction">×</button></form></div>{% else %}<div class="empty-state compact-empty"><span>◷</span><strong>A quiet day</strong><small>No transactions are recorded for this date.</small></div>{% endfor %}</div>
+          </article>
+          <aside class="panel day-side-panel">
+            <div class="eyebrow">YOUR CALENDAR MARKS</div><h3>Make a note of it.</h3><p>Add a reminder, milestone or anything you want to remember about this date.</p>
+            <form method="post" action="{{ url_for('add_mark') }}" class="mark-form"><input type="hidden" name="date" value="{{ selected_key }}"><label for="mark-label">Mark this day</label><div class="mark-input-row"><input id="mark-label" name="label" maxlength="80" placeholder="e.g. Rent due, birthday…" required><button class="mark-submit" type="submit" aria-label="Save calendar mark">＋</button></div><small>Saved marks appear on your month and year views.</small></form>
+            <div class="saved-marks"><div class="day-section-heading"><div><span class="period-kicker">SAVED FOR THIS DATE</span><h3>{{ selected_marks|length }} {{ 'mark' if selected_marks|length == 1 else 'marks' }}</h3></div></div>
+              {% for mark in selected_marks %}<div class="mark-row"><span class="mark-pin">✦</span><strong>{{ mark.label }}</strong><form method="post" action="{{ url_for('delete_mark', index=mark.position) }}"><input type="hidden" name="date" value="{{ selected_key }}"><button class="delete-button" aria-label="Remove calendar mark">×</button></form></div>{% else %}<div class="mark-empty">No marks yet. Add one above to remember this day.</div>{% endfor %}
+            </div>
+            <a class="subtle-link" href="{{ url_for('home', view='month', year=calendar_year, month_num=calendar_month) }}#calendar">← Back to {{ calendar_month_name }}</a>
+          </aside>
+        </div>
+      {% endif %}
+    </section>
+
+    <section class="page" id="dues" data-page="dues">
+      <div class="page-heading reveal"><div><div class="eyebrow"><span class="eyebrow-line"></span>KEEP THINGS SETTLED</div><h1>Your dues</h1><p>Stay on top of what you owe and what’s coming back.</p></div><button class="primary-button" data-open="due"><span class="button-plus">＋</span><span>Add reminder</span></button></div>
+      <div class="dues-summary"><article class="due-total due-pay reveal"><span class="due-icon">↗</span><span class="due-label">YOU NEED TO PAY</span><strong>{{ owe|rupees }}</strong><small>{{ to_pay|length }} pending reminders</small></article><article class="due-total due-get reveal"><span class="due-icon">↙</span><span class="due-label">YOU’RE OWED</span><strong>{{ owed|rupees }}</strong><small>{{ to_receive|length }} pending reminders</small></article></div>
+      <div class="dues-grid"><article class="panel reveal"><div class="panel-heading"><div><div class="eyebrow">OUTGOING</div><h2>To pay</h2></div><span class="soft-tag">{{ to_pay|length }} pending</span></div>{% for due in to_pay %}<div class="due-row"><span class="due-avatar">{{ due.person[:1]|upper }}</span><span class="transaction-info"><strong>{{ due.person }}</strong><small>{{ due.note or 'Payment reminder' }}</small></span><span class="due-amount">{{ due.amount|rupees }}</span><form method="post" action="{{ url_for('clear', index=due.position) }}"><button class="settle-button">Clear</button></form></div>{% else %}<div class="empty-state compact-empty"><span>✓</span><strong>All clear</strong><small>You have no pending payments.</small></div>{% endfor %}</article>
+        <article class="panel reveal"><div class="panel-heading"><div><div class="eyebrow">INCOMING</div><h2>To receive</h2></div><span class="soft-tag">{{ to_receive|length }} pending</span></div>{% for due in to_receive %}<div class="due-row"><span class="due-avatar green-avatar">{{ due.person[:1]|upper }}</span><span class="transaction-info"><strong>{{ due.person }}</strong><small>{{ due.note or 'Money to receive' }}</small></span><span class="due-amount green-text">{{ due.amount|rupees }}</span><form method="post" action="{{ url_for('clear', index=due.position) }}"><button class="settle-button">Clear</button></form></div>{% else %}<div class="empty-state compact-empty"><span>✧</span><strong>Nothing to collect</strong><small>No pending money to receive.</small></div>{% endfor %}</article></div>
+    </section>
+
+    <section class="page" id="insights" data-page="insights">
+      <div class="page-heading reveal"><div><div class="eyebrow"><span class="eyebrow-line"></span>MAKE YOUR MONEY MAKE SENSE</div><h1>Insights</h1><p>A closer look at your spending patterns.</p></div><span class="date-select">◷ &nbsp; Last 6 active months</span></div>
+      <div class="insight-summary"><article class="stat-card reveal"><div class="stat-top"><span class="stat-icon expense-icon">↗</span><span class="stat-label">TOTAL SPENT</span></div><div class="stat-value">{{ spent|rupees }}</div><div class="stat-foot"><small>All-time recorded expenses</small></div></article><article class="stat-card reveal"><div class="stat-top"><span class="stat-icon income-icon">↙</span><span class="stat-label">TOTAL RECEIVED</span></div><div class="stat-value">{{ received|rupees }}</div><div class="stat-foot"><small>All-time recorded income</small></div></article><article class="stat-card reveal"><div class="stat-top"><span class="stat-icon purple-icon">✦</span><span class="stat-label">TOP CATEGORY</span></div><div class="stat-value category-stat">{{ top_place }}</div><div class="stat-foot"><small>{{ top_amount|rupees }} this month</small></div></article></div>
+      <div class="insights-grid"><article class="panel reveal"><div class="panel-heading"><div><div class="eyebrow">WHERE IT GOES</div><h2>Top categories</h2></div></div>{% for name, value in categories %}<div class="category-row"><div><strong>{{ name }}</strong><span>{{ value|rupees }}</span></div><div class="category-track"><i style="width:{{ (value / category_max * 100)|round|int }}%"></i></div></div>{% else %}<div class="empty-state compact-empty"><span>⌁</span><strong>No spending data</strong><small>Your categories will appear here.</small></div>{% endfor %}</article>
+        <article class="panel reveal"><div class="panel-heading"><div><div class="eyebrow">MONTH BY MONTH</div><h2>Spending report</h2></div></div>{% for item in report %}<div class="report-row"><div class="report-meta"><strong>{{ item.label }}</strong><span class="{{ 'red-text' if item.over else '' }}">{{ item.total|rupees }}</span></div><div class="report-track"><i class="{{ 'over-track' if item.over else '' }}" style="width:{{ item.percent }}%"></i></div></div>{% else %}<div class="empty-state compact-empty"><span>▤</span><strong>No reports yet</strong><small>Record a transaction to build your report.</small></div>{% endfor %}</article></div>
+    </section>
+
+    <footer class="app-footer"><span>Designed for mindful money days <b>✦</b></span><span>Rupee Tracker · Your data stays on this device</span></footer>
+  </main>
+</div>
+
+<div class="modal-backdrop" id="entry-modal" aria-hidden="true"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="entry-title"><button class="modal-close" data-close aria-label="Close">×</button><div class="eyebrow">KEEP YOUR RECORDS FRESH</div><h2 id="entry-title">Add transaction</h2><p class="modal-intro">Every detail gives you a clearer picture.</p><form method="post" action="{{ url_for('add') }}" class="form-grid"><input type="hidden" name="return_page" value="overview"><input type="hidden" name="return_view" value="{{ view }}"><div class="full-field form-field"><span>Transaction type</span><div class="choice-switch"><label><input type="radio" name="kind" value="out" checked><span>↗ &nbsp; I paid</span></label><label><input type="radio" name="kind" value="in"><span>↙ &nbsp; I received</span></label></div></div><label class="full-field">Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" required></label><label>Category / Place<input name="where" maxlength="50" placeholder="e.g. Food, Travel" required></label><label>Date<input name="date" type="date" value="{{ selected_key }}" required></label><label class="full-field">Description <span class="optional">(optional)</span><input name="what" maxlength="100" placeholder="What was it for?"></label><button class="primary-button submit-button full-field" type="submit">Save transaction <span>↗</span></button></form></section></div>
+
+<div class="modal-backdrop" id="due-modal" aria-hidden="true"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="due-title"><button class="modal-close" data-close aria-label="Close">×</button><div class="eyebrow">DON’T LET IT SLIP</div><h2 id="due-title">Add a reminder</h2><p class="modal-intro">A little reminder goes a long way.</p><form method="post" action="{{ url_for('add_due') }}" class="form-grid"><label class="full-field">Reminder type<select name="type"><option value="pay">I need to pay</option><option value="get">I need to receive</option></select></label><label class="full-field">Person<input name="person" maxlength="50" placeholder="Who is it for?" required></label><label class="full-field">Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" required></label><label class="full-field">Note <span class="optional">(optional)</span><input name="note" maxlength="100" placeholder="Add a short note"></label><button class="primary-button submit-button full-field" type="submit">Save reminder <span>↗</span></button></form></section></div>
+
+<div class="modal-backdrop" id="settings-modal" aria-hidden="true"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="settings-title"><button class="modal-close" data-close aria-label="Close">×</button><div class="eyebrow">MAKE IT YOURS</div><h2 id="settings-title">Your settings</h2><p class="modal-intro">Set your starting point and monthly goals.</p><form method="post" action="{{ url_for('update_settings') }}" class="form-grid"><label class="full-field">Your name<input name="name" maxlength="40" value="{{ settings.name }}" required></label><label class="full-field">Opening balance (₹)<input name="balance" type="number" step="0.01" value="{{ settings.balance }}" required></label><label>Monthly budget (₹)<input name="budget" type="number" min="0.01" step="0.01" value="{{ settings.budget }}" required></label><label>Monthly savings goal (₹)<input name="goal" type="number" min="0" step="0.01" value="{{ settings.goal }}" required></label><label class="toggle-field full-field"><span><strong>Saving mode</strong><small>Subtract your savings goal from your spending limit.</small></span><input type="checkbox" name="saving" value="on" {{ 'checked' if settings.saving == 'on' }}><i></i></label><button class="primary-button submit-button full-field" type="submit">Save settings <span>↗</span></button></form></section></div>
+</body>
+</html>
